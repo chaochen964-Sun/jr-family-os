@@ -120,6 +120,13 @@
       "when": 1793613856671,
       "tag": "0016_lowly_epoch",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797102675910,
+      "tag": "0017_investment_trades",
+      "breakpoints": true
     }
   ]
 }
