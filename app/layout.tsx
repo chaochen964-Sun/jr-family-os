@@ -5,6 +5,7 @@ import "./notes.css";
 import "./weekly-reports.css";
 import "./agenda.css";
 import "./monthly-finance.css";
+import "./investment-trades.css";
 import "./family-health.css";
 import "./rental-sync.css";
 import "./interface.css";
