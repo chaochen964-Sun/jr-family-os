@@ -1,5 +1,6 @@
 "use client";
 import { useEffect,useRef,useState } from "react";
+import { agendaScrollBehavior } from "../lib/atelier-motion";
 import { blankFamilyHealth,fromHealthDraft,healthHighlights,healthMembers,healthToday,toHealthDraft,type FamilyHealth,type HealthDraft,type HealthMember,type HealthMemberNames } from "../lib/family-health";
 
 export type HealthTarget={member:HealthMember;appointment?:string};
@@ -23,7 +24,7 @@ export function FamilyHealthWorkspace({target,onDirty,onBusy,onCalendar}:{target
   const controller=new AbortController();
   void (async()=>{try{const r=await fetch(`/api/health?member=${member}`,{cache:"no-store",signal:controller.signal});const v=await r.json();if(!r.ok)throw new Error(v.error);if(controller.signal.aborted)return;const data=v.data||blankFamilyHealth(member);setSaved(data);setDraft(toHealthDraft(data));setHistory(v.history||[]);setMemberNames(v.members||{});}catch(e){if(!controller.signal.aborted)setError((e as Error).message);}finally{if(!controller.signal.aborted)setLoading(false);}})();return()=>controller.abort();
  },[member,reload]);
- useEffect(()=>{if(!loading&&draft&&pendingFocus.current){const el=document.getElementById(`health-appointment-${pendingFocus.current}`);el?.scrollIntoView({behavior:"smooth",block:"center"});el?.querySelector<HTMLInputElement>("input")?.focus({preventScroll:true});pendingFocus.current=undefined;}},[loading,draft]);
+ useEffect(()=>{if(!loading&&draft&&pendingFocus.current){const el=document.getElementById(`health-appointment-${pendingFocus.current}`);el?.scrollIntoView({behavior:agendaScrollBehavior(),block:"center"});el?.querySelector<HTMLInputElement>("input")?.focus({preventScroll:true});pendingFocus.current=undefined;}},[loading,draft]);
  function update(fn:(d:HealthDraft)=>HealthDraft){setDraft(d=>d?fn(d):d);setNotice("");}
  function resetRead(){setLoading(true);setError("");setNotice("");setDraft(null);setSaved(null);setHistory([]);request.current=null;}
  function choose(m:HealthMember){if(lock.current||m===member)return;if(dirty&&!window.confirm("尚有未保存的健康资料。放弃这些修改并切换成员？"))return;resetRead();setMember(m);}
@@ -58,7 +59,7 @@ export function FamilyHealthWorkspace({target,onDirty,onBusy,onCalendar}:{target
     </section>
    </fieldset>
    <div className="fh-save"><div><strong>{dirty?"有未保存的修改":saved?.savedAt?"已保存":"新档案 · 尚未保存"}</strong><small>{saved?.savedAt?`最近保存 ${savedTime(saved.savedAt)}`:"内容不会自动保存，请点击保存。"}</small></div><button type="submit" disabled={busy}>{busy?"正在处理…":"保存档案与预约"}</button></div>
-   {error&&<p className="ops-error" role="alert">{error}</p>}{notice&&<p className="fh-notice" role="status">{notice}</p>}
+   {error&&<p className="ops-error" role="alert">{error}</p>}{notice&&<p className="fh-notice jr-action-feedback" key={notice} role="status">{notice}</p>}
   </form>
   <details className="panel fh-history"><summary>保存记录 · 找回旧资料 / 读取最新版本</summary><p>保留最近 12 次保存的入口。载入旧版本后需要再次保存才会更新档案及日历；移除条目不等于永久删除历史。</p><button disabled={busy} onClick={()=>void loadVersion()}>读取最新保存记录</button>{history.map(h=><button disabled={busy} key={h.version} onClick={()=>void loadVersion(h.version)}>载入第 {h.version} 版 · {savedTime(h.created_at)}</button>)}</details>
   </>}

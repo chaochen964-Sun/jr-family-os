@@ -1,9 +1,40 @@
-import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
   createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
   updatedAt: text("updated_at").notNull().$defaultFn(() => new Date().toISOString()),
 };
+
+// Private AI call reservations. Generated text is retained only after explicit save.
+export const aiReportRuns = sqliteTable("ai_report_runs", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(),
+  kind: text("kind").notNull(), scopeKey: text("scope_key").notNull(),
+  sourceHash: text("source_hash").notNull(), sourceVersion: integer("source_version").notNull(),
+  model: text("model").notNull(), status: text("status").notNull(),
+  chargeMicros: integer("charge_micros").notNull(), budgetMonth: text("budget_month").notNull(),
+  budgetDay: text("budget_day").notNull(), outputHash: text("output_hash"),
+  savedText: text("saved_text"), savedAt: text("saved_at"),
+  createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
+}, t => [index("idx_ai_runs_owner_month").on(t.ownerEmail, t.budgetMonth), index("idx_ai_runs_owner_scope").on(t.ownerEmail, t.kind, t.scopeKey, t.savedAt)]);
+
+// Separate, owner-private memories. Partial dates retain their explicit precision
+// in structured content; no health or agenda record is created or changed.
+export const familyMilestones = sqliteTable("family_milestones", {
+  ownerEmail: text("owner_email").notNull(), id: text("id").notNull(),
+  version: integer("version").notNull(), contentJson: text("content_json").notNull(),
+  mutationId: text("mutation_id").notNull(), createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(), deletedAt: text("deleted_at"),
+}, t => [primaryKey({ columns: [t.ownerEmail, t.id] })]);
+
+// Calendar symbols are personal annotations, not tasks or booking records.
+export const calendarIconMeanings = sqliteTable("calendar_icon_meanings", {
+  ownerEmail: text("owner_email").notNull(), iconKey: text("icon_key").notNull(),
+  label: text("label").notNull(), version: integer("version").notNull(), updatedAt: text("updated_at").notNull(),
+}, t => [primaryKey({columns: [t.ownerEmail, t.iconKey]})]);
+export const calendarIconDays = sqliteTable("calendar_icon_days", {
+  ownerEmail: text("owner_email").notNull(), day: text("day").notNull(), iconKey: text("icon_key").notNull(),
+  createdAt: text("created_at").notNull(),
+}, t => [primaryKey({columns: [t.ownerEmail, t.day, t.iconKey]})]);
 
 // Owner-private operational inbox. Source content is evidence, never executable instructions.
 export const opsSources = sqliteTable("ops_sources", {
@@ -24,10 +55,17 @@ export const opsItems = sqliteTable("ops_items", {
   updatedAt: text("updated_at").notNull(),
 }, t => [uniqueIndex("idx_ops_items_source_external").on(t.sourceId,t.externalId), index("idx_ops_items_owner_status_date").on(t.ownerEmail,t.status,t.occurredAt)]);
 
+// Identity-only deletion markers prevent sync/retries from restoring removed content.
+export const opsDeletedItems = sqliteTable("ops_deleted_items", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(),
+  sourceId: text("source_id").notNull(), externalId: text("external_id").notNull(),
+}, t => [uniqueIndex("idx_ops_deleted_source_external").on(t.sourceId, t.externalId)]);
+
 // Scratch notes stay outside the operational inbox until explicitly converted.
 export const opsNotes = sqliteTable("ops_notes", {
   id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(),
   title: text("title").notNull().default(""), body: text("body").notNull(),
+  kind: text("kind", { enum: ["note", "weekly_report"] }).notNull().default("note"),
   version: integer("version").notNull().default(1),
   taskId: text("task_id").references(() => opsItems.id),
   ...timestamps,
@@ -50,7 +88,7 @@ export const financeRevisions = sqliteTable("finance_revisions", {
 export const financeEntries = sqliteTable("finance_entries", {
   id: text("id").primaryKey(), revisionId: text("revision_id").notNull().references(() => financeRevisions.id),
   itemKey: text("item_key").notNull(), category: text("category").notNull(), name: text("name").notNull(),
-  amountCents: integer("amount_cents"), mortgageCents: integer("mortgage_cents"), position: integer("position").notNull(),
+  amountCents: integer("amount_cents"), mortgageCents: integer("mortgage_cents"), valuationDate: text("valuation_date"), position: integer("position").notNull(),
 }, t => [uniqueIndex("idx_finance_entry_revision_key").on(t.revisionId, t.itemKey)]);
 
 // Annual personal tax inputs stay separate from monthly balance snapshots.
@@ -257,6 +295,40 @@ export const topics = sqliteTable("topics", {
 export const noteTopics = sqliteTable("note_topics", {
   noteId: text("note_id").notNull().references(() => knowledgeNotes.id), topicId: text("topic_id").notNull().references(() => topics.id), relevance: real("relevance").default(1), createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
 }, t => [uniqueIndex("idx_note_topics_pair").on(t.noteId, t.topicId)]);
+
+// Action Lab replaces the old top-level Network page without deleting Network OS data.
+export const actionCards = sqliteTable("action_cards", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(), title: text("title").notNull(), source: text("source").notNull().default("自己"),
+  why: text("why").notNull().default(""), value: text("value").notNull().default(""), path: text("path").notNull().default(""), cost: text("cost").notNull().default(""),
+  test: text("test").notNull().default(""), goCriteria: text("go_criteria").notNull().default(""), stopCriteria: text("stop_criteria").notNull().default(""),
+  nextAction: text("next_action").notNull().default(""), feedbackDate: text("feedback_date"), status: text("status").notNull().default("Clarify"), ...timestamps,
+}, t => [index("idx_action_cards_owner_status").on(t.ownerEmail,t.status), index("idx_action_cards_feedback").on(t.ownerEmail,t.feedbackDate)]);
+
+export const behaviorExperiments = sqliteTable("behavior_experiments", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(), trigger: text("trigger").notNull(), oldPattern: text("old_pattern").notNull().default(""),
+  newPattern: text("new_pattern").notNull().default(""), experiment: text("experiment").notNull().default(""), result: text("result").notNull().default(""),
+  learning: text("learning").notNull().default(""), systemUpdate: text("system_update").notNull().default(""), status: text("status").notNull().default("Test"), ...timestamps,
+}, t => [index("idx_behavior_experiments_owner_status").on(t.ownerEmail,t.status)]);
+
+export const lifeProjectReviews = sqliteTable("life_project_reviews", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(), name: text("name").notNull(),
+  monthlyValue: text("monthly_value").notNull().default(""), capitalUsed: text("capital_used").notNull().default(""), rubyHours: text("ruby_hours").notNull().default(""), jackHours: text("jack_hours").notNull().default(""),
+  stress: integer("stress"), certainty: integer("certainty"), growth: integer("growth"), rubyWillingness: integer("ruby_willingness"),
+  biggestIssue: text("biggest_issue").notNull().default(""), decision: text("decision").notNull().default("验证"), ...timestamps,
+}, t => [uniqueIndex("idx_life_project_reviews_owner_name").on(t.ownerEmail,t.name)]);
+
+export const householdSnapshots = sqliteTable("household_snapshots", {
+  ownerEmail: text("owner_email").primaryKey(), cashOffset: text("cash_offset").notNull().default(""), investments: text("investments").notNull().default(""),
+  propertyValueDebt: text("property_value_debt").notNull().default(""), monthlyFixedCost: text("monthly_fixed_cost").notNull().default(""),
+  businessCapital: text("business_capital").notNull().default(""), rubyIncome: text("ruby_income").notNull().default(""), jackIncome: text("jack_income").notNull().default(""),
+  goals: text("goals").notNull().default(""), updatedAt: text("updated_at").notNull(),
+});
+
+export const weeklyReviews = sqliteTable("weekly_reviews", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(), weekStart: text("week_start").notNull(),
+  completed: text("completed").notNull().default(""), outcomes: text("outcomes").notNull().default(""), delays: text("delays").notNull().default(""),
+  newPits: text("new_pits").notNull().default(""), dropCandidates: text("drop_candidates").notNull().default(""), nextThree: text("next_three").notNull().default(""), ...timestamps,
+}, t => [uniqueIndex("idx_weekly_reviews_owner_week").on(t.ownerEmail,t.weekStart)]);
 
 // Reading × Writing Academy: the Handbook defines the curriculum; the OS tracks execution.
 export const learningPrograms = sqliteTable("learning_programs", {

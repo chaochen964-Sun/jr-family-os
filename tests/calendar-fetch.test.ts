@@ -20,6 +20,15 @@ test('safe redirects and empty calendars work',async()=>{
  const raw=await readCalendar('https://www.airbnb.com.au/calendar/ical/test','airbnb_ical',async()=>++calls===1?new Response('',{status:302,headers:{location:'https://www.airbnb.com/calendar/ical/test'}}):new Response('BEGIN:VCALENDAR\nEND:VCALENDAR'));
  assert.equal(parseCalendar(raw,'Home').length,0);
 });
+test('Stayz requests identify the calendar client without changing other platforms',async()=>{
+ for(const [provider,url] of [['vrbo_ical','https://www.vrbo.com/icalendar/abc123.ics'],['booking_ical','https://ical.booking.com/v1/export?t=test']] as const){
+  await readCalendar(url,provider,async(_url,options)=>{
+   const headers=new Headers(options?.headers);
+   assert.equal(headers.get('User-Agent'),provider==='vrbo_ical'?'JR-Family-OS/1.0 (calendar sync)':null);
+   return new Response('BEGIN:VCALENDAR\nEND:VCALENDAR');
+  });
+ }
+});
 test('tentative stays must not become confirmed bookings',()=>{
  const raw='BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nDTSTART;VALUE=DATE:20260905\nDTEND;VALUE=DATE:20260908\nSUMMARY:Reserved\nSTATUS:TENTATIVE\nEND:VEVENT\nEND:VCALENDAR';
  assert.equal(parseCalendar(raw,'Home')[0].kind,'blocked');

@@ -11,7 +11,7 @@ import { blankFinanceMonth, financeSummary, saveFinanceMonth } from '../lib/mont
 function database() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys=ON;');
-  for (const name of ['0007_yummy_nebula.sql','0008_new_boomer.sql']) sqlite.exec(readFileSync(new URL('../drizzle/' + name, import.meta.url),'utf8'));
+  for (const name of ['0007_yummy_nebula.sql','0008_new_boomer.sql','0014_finance_valuation_date.sql']) sqlite.exec(readFileSync(new URL('../drizzle/' + name, import.meta.url),'utf8'));
   function prepare(sql) { let values = []; return { bind(...args) { values = args; return this; }, async run() { return { meta: { changes: sqlite.prepare(sql).run(...values).changes } }; }, async first() { return sqlite.prepare(sql).get(...values) || null; }, async all() { return { results: sqlite.prepare(sql).all(...values) }; } }; }
   let queue = Promise.resolve();
   const db = { prepare, batch(list) { const run = queue.then(async () => { sqlite.exec('BEGIN'); try { const results = []; for (const stmt of list) results.push(await stmt.run()); sqlite.exec('COMMIT'); return results; } catch(e) { sqlite.exec('ROLLBACK'); throw e; } }); queue = run.catch(() => {}); return run; } };

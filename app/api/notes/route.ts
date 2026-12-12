@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser } from "../../chatgpt-auth";
-import { convertNote, listNotes, NoteError, saveNote } from "../../../lib/notes";
+import { convertNote, listNotes, noteKind, NoteError, saveNote } from "../../../lib/notes";
+import { saveCapture } from "../../../lib/smart-capture.ts";
 
 export const dynamic = "force-dynamic";
 const runtime = () => env as unknown as { DB: D1Database; OPS_OWNER_EMAIL?: string };
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
   try {
     const owner = await ownerFor(request), offset = Number(new URL(request.url).searchParams.get("offset") || 0);
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) throw new NoteError("页码无效");
-    return json(await listNotes(runtime().DB, owner, offset));
+    return json(await listNotes(runtime().DB, owner, offset, noteKind(new URL(request.url).searchParams.get("kind"))));
   } catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {
@@ -38,7 +39,8 @@ export async function POST(request: Request) {
     }
     let input;
     try { input = JSON.parse(raw + decoder.decode()); } catch { throw new NoteError("备忘录格式无效"); }
-    if (input?.action === "save") return json({ note: await saveNote(runtime().DB, owner, input) });
+    if (input?.action === "capture") return json({ capture: await saveCapture(runtime().DB, owner, input) });
+    if (input?.action === "save") return json({ note: await saveNote(runtime().DB, owner, input, noteKind(input.kind)) });
     if (input?.action === "convert") return json(await convertNote(runtime().DB, owner, input));
     throw new NoteError("不支持的备忘录操作");
   } catch (error) { return failure(error); }

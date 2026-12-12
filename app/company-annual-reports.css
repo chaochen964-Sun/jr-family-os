@@ -1,0 +1,38 @@
+.annual-reports { margin-bottom: 28px; min-width: 0; }
+.annual-report { padding: 24px; color: var(--ink); font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; }
+.annual-heading h3 { margin: 0 0 8px; font-family: inherit; font-size: 22px; font-weight: 600; line-height: 1.4; }
+.annual-report p { margin: 8px 0; }
+.annual-heading p, .annual-pages, .annual-amounts small, .annual-key-figures small { color: var(--muted); }
+.annual-status { color: var(--ruby); font-weight: 600; }
+.annual-pages { display: block; font-size: 13px; font-weight: 400; }
+.annual-key-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 24px 0 18px; }
+.annual-key-figures div { min-width: 0; }
+.annual-key-figures dt { font-weight: 600; }
+.annual-key-figures dd { margin: 4px 0; font-size: clamp(22px, 2.3vw, 30px); font-weight: 650; font-variant-numeric: tabular-nums; }
+.annual-key-figures small { display: block; font-size: 13px; }
+.annual-caution { max-width: 78ch; }
+.annual-detail { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px; }
+.annual-detail summary { cursor: pointer; padding: 8px 0; min-height: 44px; font-weight: 600; color: var(--green); }
+.annual-detail summary:focus-visible, .annual-feedback button:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; border-radius: 3px; }
+.annual-amounts { margin: 8px 0 18px; }
+.annual-amounts > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 9px 0; }
+.annual-amounts dt { min-width: 0; }
+.annual-amounts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.annual-amounts small { display: block; font-size: 14px; max-width: 50ch; }
+.annual-invoice { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 18px; }
+.annual-invoice h4 { margin: 0; font-size: 17px; }
+.annual-detail ul { padding-left: 22px; margin: 8px 0; }
+.annual-detail li { margin: 12px 0; }
+.annual-source { font-size: 15px; }
+.annual-source summary { font-size: 16px; }
+.annual-feedback { margin-bottom: 24px; }
+.annual-feedback button { min-height: 44px; padding: 8px 14px; }
+.bas-email { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); text-decoration: underline; text-underline-offset: .2em; }
+.bas-email:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+@media (max-width: 720px) {
+  .annual-report { padding: 18px; }
+  .annual-heading h3 { font-size: 20px; }
+  .annual-key-figures { grid-template-columns: 1fr; gap: 18px; margin: 20px 0; }
+  .annual-key-figures dd { font-size: 28px; }
+  .annual-amounts > div { gap: 8px; }
+}

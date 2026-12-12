@@ -1,10 +1,31 @@
 export type Note = {
   id: string; title: string; body: string; version: number;
+  kind: NoteKind;
   task_id: string | null; created_at: string; updated_at: string;
 };
 export type NoteDraft = { id: string; title: string; body: string; version: number };
+export type NoteKind = "note" | "weekly_report" | "business_bas";
+export function noteKind(value: unknown): NoteKind {
+  if (value === undefined || value === null || value === "note") return "note";
+  if (value === "weekly_report" || value === "business_bas") return value;
+  throw new NoteError("记录类型无效");
+}
 export const NOTE_BODY_LIMIT = 12000;
 export const NOTE_TITLE_LIMIT = 300;
+// Shortcuts hands text to the browser fragment, never a query string or an auto-save.
+export function captureText(hash: string): string | null {
+  const text = new URLSearchParams(hash.replace(/^#/, "")).get("text");
+  if (text === null || !text.trim()) return null;
+  if (text.length > NOTE_BODY_LIMIT) throw new Error("这次口述超过 12,000 字，请从剪贴板分段粘贴保存。");
+  return text;
+}
+export function mergeCaptureDraft(previous: NoteDraft | null, incoming: string | null, id: string): NoteDraft {
+  const draft = previous || { id, title: "", body: "", version: 0 };
+  if (!incoming || draft.body === incoming) return draft;
+  const body = draft.body.trim() ? `${draft.body}\n\n${incoming}` : incoming;
+  if (body.length > NOTE_BODY_LIMIT) throw new Error("当前草稿加上新口述超过 12,000 字。请先保存草稿，再从剪贴板粘贴新口述。");
+  return { ...draft, body };
+}
 export class NoteError extends Error {
   status: number;
   constructor(message: string, status = 400) { super(message); this.status = status; }
@@ -34,29 +55,44 @@ export function restoreNoteDraft(raw: string | null): NoteDraft | null {
 export function noteTitle(note: Pick<Note, "title" | "body">) {
   return note.title || note.body.trim().split(/\r?\n/)[0].slice(0, NOTE_TITLE_LIMIT);
 }
-const fields = "id,title,body,version,task_id,created_at,updated_at";
-export async function getNote(db: D1Database, owner: string, id: string) {
-  return db.prepare(`SELECT ${fields} FROM ops_notes WHERE id=? AND owner_email=?`).bind(id, owner).first<Note>();
+// Compatibility for the one confirmed report previously saved as a memo.
+// Reading never rewrites its text, dates or version; the first report edit stores kind explicitly.
+const legacyBasTitle = "店铺 BAS 签署记录｜2026 年 7–9 月";
+// The signed BAS memo stays in the original private row; only its visible destination changes.
+const reportKind = `CASE WHEN kind='business_bas' OR (kind='note' AND task_id IS NULL
+  AND title='${legacyBasTitle}' AND instr(body,'期间：2026-07-01 至 2026-09-30')>0
+  AND instr(body,'签署完成邮件：')>0) THEN 'business_bas'
+  WHEN kind='weekly_report' OR (kind='note' AND task_id IS NULL
+  AND title='AI Chief of Staff｜总管周报 2026.09.21–09.27'
+  AND instr(body,'本周一句话总览')>0) THEN 'weekly_report' ELSE 'note' END`;
+const fields = `id,title,body,version,task_id,created_at,updated_at,${reportKind} AS kind`;
+export async function getNote(db: D1Database, owner: string, id: string, kind: NoteKind = "note") {
+  return db.prepare(`SELECT ${fields} FROM ops_notes WHERE id=? AND owner_email=? AND (${reportKind})=?`).bind(id, owner, kind).first<Note>();
 }
-export async function listNotes(db: D1Database, owner: string, offset: number) {
-  const result = await db.prepare(`SELECT ${fields} FROM ops_notes WHERE owner_email=? ORDER BY updated_at DESC,id DESC LIMIT 21 OFFSET ?`).bind(owner, offset).all<Note>();
+export async function listNotes(db: D1Database, owner: string, offset: number, kind: NoteKind = "note") {
+  const order = kind === "weekly_report" ? "created_at" : "updated_at";
+  const result = await db.prepare(`SELECT ${fields} FROM ops_notes WHERE owner_email=? AND (${reportKind})=? ORDER BY ${order} DESC,id DESC LIMIT 21 OFFSET ?`).bind(owner, kind, offset).all<Note>();
   return { notes: result.results.slice(0, 20), hasMore: result.results.length > 20 };
 }
-export async function saveNote(db: D1Database, owner: string, input: unknown) {
+export async function saveNote(db: D1Database, owner: string, input: unknown, kind: NoteKind = "note") {
   const draft = validateNoteDraft(input), now = new Date().toISOString();
+  if (kind === "business_bas" || (kind === "note" && draft.title === legacyBasTitle))
+    throw new NoteError("这份 BAS 已归入「经营 → 店铺税务」。未写入备忘录。", 409);
+  if (kind === "note" && draft.title === "AI Chief of Staff｜总管周报 2026.09.21–09.27" && draft.body.includes("本周一句话总览"))
+    throw new NoteError("这份周报已归入「总管周报」，请到该栏目编辑。当前输入仍保留。", 409);
   if (draft.version === 0) {
     // A stable client ID makes retries safe when a save response is lost.
-    await db.prepare("INSERT INTO ops_notes (id,owner_email,title,body,version,created_at,updated_at) VALUES (?,?,?,?,1,?,?) ON CONFLICT(id) DO NOTHING")
-      .bind(draft.id, owner, draft.title, draft.body, now, now).run();
+    await db.prepare("INSERT INTO ops_notes (id,owner_email,title,body,kind,version,created_at,updated_at) SELECT ?,?,?,?,?,1,?,? WHERE NOT EXISTS (SELECT 1 FROM ops_deleted_items WHERE id IN (?,?) AND owner_email=?) ON CONFLICT(id) DO NOTHING")
+      .bind(draft.id, owner, draft.title, draft.body, kind, now, now,`note:${draft.id}`,`capture:${draft.id}`,owner).run();
   }
-  let current = await getNote(db, owner, draft.id);
+  let current = await getNote(db, owner, draft.id, kind);
   if (!current) throw new NoteError("这条备忘录不存在或无法访问", 404);
   if (current.task_id) throw new NoteError("这条备忘录已转为待办，请在待办里继续修改；当前输入可以另存为新备忘", 409);
   if (current.title === draft.title && current.body === draft.body) return current;
-  const result = await db.prepare("UPDATE ops_notes SET title=?,body=?,version=version+1,updated_at=? WHERE id=? AND owner_email=? AND version=? AND task_id IS NULL")
-    .bind(draft.title, draft.body, now, draft.id, owner, draft.version).run();
+  const result = await db.prepare(`UPDATE ops_notes SET title=?,body=?,kind=?,version=version+1,updated_at=? WHERE id=? AND owner_email=? AND version=? AND task_id IS NULL AND (${reportKind})=?`)
+    .bind(draft.title, draft.body, kind, now, draft.id, owner, draft.version, kind).run();
   if (!result.meta.changes) throw new NoteError("另一处已更新这条备忘录。你的输入仍保留，请刷新列表核对，或另存为新备忘", 409);
-  current = await getNote(db, owner, draft.id);
+  current = await getNote(db, owner, draft.id, kind);
   return current!;
 }
 export async function convertNote(db: D1Database, owner: string, input: unknown) {
@@ -72,9 +108,9 @@ export async function convertNote(db: D1Database, owner: string, input: unknown)
     db.prepare("INSERT INTO ops_sources (id,owner_email,provider,label,status) VALUES (?,?,'manual','我的安排','connected') ON CONFLICT(id) DO NOTHING").bind(sourceId, owner),
     db.prepare(`INSERT INTO ops_items (id,source_id,owner_email,external_id,title,body,occurred_at,kind,status,next_step,due_at,end_at,updated_at)
       SELECT ?,?,owner_email,?,?,body,?,'task','new','',NULL,NULL,? FROM ops_notes
-      WHERE id=? AND owner_email=? AND version=? AND task_id IS NULL ON CONFLICT(id) DO NOTHING`)
+      WHERE id=? AND owner_email=? AND version=? AND task_id IS NULL AND (${reportKind})='note' ON CONFLICT(id) DO NOTHING`)
       .bind(taskId, sourceId, taskId, noteTitle(current), now, now, id, owner, version),
-    db.prepare(`UPDATE ops_notes SET task_id=?,version=version+1,updated_at=? WHERE id=? AND owner_email=? AND version=? AND task_id IS NULL
+    db.prepare(`UPDATE ops_notes SET task_id=?,version=version+1,updated_at=? WHERE id=? AND owner_email=? AND version=? AND task_id IS NULL AND (${reportKind})='note'
       AND EXISTS (SELECT 1 FROM ops_items WHERE id=? AND source_id=? AND owner_email=?)`)
       .bind(taskId, now, id, owner, version, taskId, sourceId, owner),
   ]);

@@ -4,8 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
-const SITE=process.env.FAMILY_OS_SITE_URL;
-if(!SITE)throw new Error('Set FAMILY_OS_SITE_URL to your own site');
+const SITE='https://jr.example.invalid';
 async function post(data){
   const credentials=JSON.parse(readFileSync(resolve(root,'work/sync-config.json'),'utf8'));
   if(!credentials.gatewayToken||!credentials.syncKey)throw new Error('Missing local sync credentials');
@@ -19,9 +18,7 @@ if(process.argv.includes('--file')){
 }
 if(process.argv.includes('--calendars')){console.log(JSON.stringify(await post({action:'sync_calendars'})));process.exit(0);}
 if(process.argv.includes('--status')){console.log(JSON.stringify(await post({action:'sync_status'})));process.exit(0);}
-const messagesPath=process.env.FAMILY_OS_MESSAGES_DB;
-if(!messagesPath)throw new Error('Set FAMILY_OS_MESSAGES_DB only when explicitly importing your own messages');
-const db=new DatabaseSync(messagesPath,{readOnly:true});
+const db=new DatabaseSync('/Users/EXAMPLE/Library/Messages/chat.db',{readOnly:true});
 const since=(Date.now()/1000-978307200-30*86400)*1e9;
 const rows=db.prepare(`SELECT m.guid,m.text,m.is_from_me,CAST(m.date AS REAL) AS date,m.cache_has_attachments,h.id AS address
   FROM message m LEFT JOIN handle h ON h.ROWID=m.handle_id

@@ -7,6 +7,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 
 const source=readFileSync(new URL('../app/family-health.tsx',import.meta.url),'utf8')
  .replace('"react"',JSON.stringify(import.meta.resolve('react')))
+ .replace('"../lib/atelier-motion"',JSON.stringify(new URL('../lib/atelier-motion.ts',import.meta.url).href))
  .replace('"../lib/family-health"',JSON.stringify(new URL('../lib/family-health.ts',import.meta.url).href));
 const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText.replaceAll('"react/jsx-runtime"',JSON.stringify(import.meta.resolve('react/jsx-runtime')));
 const {HealthMemberTabs}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));

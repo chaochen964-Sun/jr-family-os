@@ -1,0 +1,21 @@
+{
+  "name": "JR Starry Agenda",
+  "mode": "operate",
+  "theme": "light-manuscript",
+  "tokens": {
+    "navigation": "#182f68",
+    "action": "#284c97",
+    "selection": "#f1c64f",
+    "paper": "#f5f0dd",
+    "panel": "#fffcf2",
+    "ink": "#233455",
+    "muted": "#5f6471",
+    "line": "#d9d0b4",
+    "controlBorder": "#7c8395",
+    "taylor": "#a52b45",
+    "health": "#6a58a1"
+  },
+  "source": "app/atelier.css",
+  "direction": "docs/atelier-direction.md",
+  "artworkProvenance": "docs/atelier-artwork.md"
+}

@@ -7,8 +7,8 @@ import { TaxCalculator } from "./tax-calculator";
 const money = (cents: number) => new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(cents / 100);
 const when = (s: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Australia/Brisbane", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(s));
 const groups: { category: TaxCategory; title: string; hint: string; placeholder: string }[] = [
-  { category: "trust", title: "店铺 Trust 应税分配", hint: "填分配报表中归属于本人的应税金额，不是银行到账分红。含资本利得、franking credits 等复杂成分，请让会计确认应税金额；本版不计算相关税收抵免。", placeholder: "例如：示例商店 Trust · 本人份额" },
-  { category: "rental_income", title: "租金收入", hint: "填写本财年本人份额的税务毛收入；共同持有房产不要每人重复填全部金额。", placeholder: "例如：示例房源 B · 本人租金份额" },
+  { category: "trust", title: "店铺 Trust 应税分配", hint: "填分配报表中归属于本人的应税金额，不是银行到账分红。含资本利得、franking credits 等复杂成分，请让会计确认应税金额；本版不计算相关税收抵免。", placeholder: "例如：Store A Trust · 本人份额" },
+  { category: "rental_income", title: "租金收入", hint: "填写本财年本人份额的税务毛收入；共同持有房产不要每人重复填全部金额。", placeholder: "例如：Lakeview · 本人租金份额" },
   { category: "rental_deduction", title: "租赁可抵税开销", hint: "只填本财年本人可申报的份额，不等于月账中的全部支出。贷款本金不可作为租赁扣除；利息、维修、资本支出和私人使用比例请按税务规则核对。", placeholder: "例如：房屋清洁 · 可扣除份额" },
   { category: "other_income", title: "其他应税收入", hint: "例如银行利息、股票/基金应税收入。不要填投资账户余额或养老金余额，也不要重复添加工资、Trust、租金。", placeholder: "例如：银行利息" },
   { category: "other_deduction", title: "其他可抵税开销", hint: "填写经核实可申报的扣除，不是所有家庭支出；雇主报销部分和已计入租赁扣除的费用不要再填。", placeholder: "例如：工作相关费用 · 可扣除部分" },
@@ -154,7 +154,7 @@ export function TaxEstimate({ calculation: c, invalid, reviewed, medicare, perso
 
 function TaxRules() {
   return <details className="mf-help"><summary>2025–26 税率、计算口径与官方依据</summary>
-    <p>本财年固定为 2025-07-01 至 2026-06-30；不会误用 2026–27 的税率。未发送给 AI 或 ATO，不消耗模型 token。</p>
+    <p>本财年固定为 2025-07-01 至 2026-06-30；不会误用 2026–27 的税率。未发送给 AI 或 ATO。</p>
     <div className="mf-table-scroll"><table><caption>全年成年澳洲居民普通所得税（不含 levy / surcharge）</caption><thead><tr><th>总应税收入 AUD</th><th>税额</th></tr></thead><tbody><tr><th>0–18,200</th><td>0</td></tr><tr><th>18,201–45,000</th><td>超过 18,200 部分 × 16%</td></tr><tr><th>45,001–135,000</th><td>4,288 ＋ 超过 45,000 部分 × 30%</td></tr><tr><th>135,001–190,000</th><td>31,288 ＋ 超过 135,000 部分 × 37%</td></tr><tr><th>190,001 以上</th><td>51,638 ＋ 超过 190,000 部分 × 45%</td></tr></tbody></table></div>
     <p>LITO 最高 $700，随应税收入增加逐步减少，只抵减所得税，不制造负所得税。Medicare 普通个人门槛为 $28,011，之后按超出部分的 10% 递增，至 $35,013；更高收入按 2%。应税收入按整澳元计算，估算与 ATO 最终舍入可能有小额差异。</p>
     <p>三位成员不是同一纳税主体；Medicare 家庭口径也不是把三个成年人全部相加。月度财务金额不会自动搬入这里，避免余额、贷款本金与税务收支混用。</p>

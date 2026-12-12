@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { agendaScrollBehavior } from "../lib/atelier-motion";
 import { NOTE_BODY_LIMIT, NOTE_TITLE_LIMIT, noteTitle, restoreNoteDraft, type Note, type NoteDraft } from "../lib/notes";
 
 const DRAFT_KEY = "jr-notes-unsaved-draft-v1";
@@ -11,7 +12,7 @@ async function send(payload: unknown) {
   if (!response.ok) throw Object.assign(new Error(value.error || "保存未完成，请重试"), { status: response.status });
   return value as { note: Note; alreadyConverted?: boolean };
 }
-export function NotesPanel({ onTaskOpen }: { onTaskOpen: (id: string) => Promise<void> }) {
+export function NotesPanel({ onTaskOpen, refreshKey = 0 }: { onTaskOpen: (id: string) => Promise<void>; refreshKey?: number }) {
   const [notes, setNotes] = useState<Note[]>([]), [draft, setDraft] = useState<NoteDraft | null>(null);
   const [dirty, setDirty] = useState(false), [loading, setLoading] = useState(true), [hasMore, setHasMore] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [loadError, setLoadError] = useState("");
@@ -30,8 +31,8 @@ export function NotesPanel({ onTaskOpen }: { onTaskOpen: (id: string) => Promise
     } catch (e) { if (request === requestNumber.current) setLoadError((e as Error).message); }
     finally { if (request === requestNumber.current) setLoading(false); }
   }, []);
-  /* Browser-only draft hydration must follow SSR; storage write failures are also
-     surfaced here. These bounded updates synchronize with sessionStorage. */
+  /* Browser-only draft hydration must follow SSR; storage write failures and
+     an explicit parent refresh synchronize with storage and server records. */
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     let restored: NoteDraft | null = null;
@@ -47,6 +48,7 @@ export function NotesPanel({ onTaskOpen }: { onTaskOpen: (id: string) => Promise
       setDraftWarning("");
     } catch { setDraftWarning(dirty ? "此浏览器不能暂存草稿，请保存成功后再离开。" : ""); }
   }, [draft, dirty]);
+  useEffect(() => { if (refreshKey) void load(); }, [refreshKey, load]);
   /* eslint-enable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!dirty) return;
@@ -66,7 +68,7 @@ export function NotesPanel({ onTaskOpen }: { onTaskOpen: (id: string) => Promise
     if (dirty && !window.confirm("当前还有未保存的输入。放弃这些修改吗？")) return;
     setDraft(note ? { id: note.id, title: note.title, body: note.body, version: note.version } : fresh());
     setDirty(false); setError(""); setMessage(""); setConflict(false);
-    editorRef.current?.focus(); editorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    editorRef.current?.focus(); editorRef.current?.scrollIntoView({ block: "center", behavior: agendaScrollBehavior() });
   }
   async function save() {
     if (!draft || pending.current) return;
@@ -104,7 +106,7 @@ export function NotesPanel({ onTaskOpen }: { onTaskOpen: (id: string) => Promise
     </form>
     {draftWarning && <p className="ops-warning">{draftWarning}</p>}
     {error && <div className="ops-error" role="alert"><p>{error}</p>{conflict && <button disabled={busy} onClick={() => { setDraft(previous => previous && ({ ...previous, id: crypto.randomUUID(), version: 0 })); setDirty(true); setConflict(false); setError(""); setMessage("当前输入已保留为新草稿，请点保存备忘录。"); }}>保留输入，另存为新备忘</button>}</div>}
-    {message && <p className="notes-notice" role="status">{message}</p>}
+    {message && <p className="notes-notice jr-action-feedback" key={message} role="status">{message}</p>}
     {loadError && <p className="ops-error" role="alert">{loadError} <button type="button" disabled={loading} onClick={() => void load()}>重试读取</button></p>}
     {loading && !notes.length ? <p>正在读取备忘录…</p> : !notes.length && !loadError ? <p className="notes-empty">还没有备忘录。上面写好后点「保存备忘录」。</p> : null}
     <div className="notes-list">{notes.map(note => <article className="note-card" key={note.id}>

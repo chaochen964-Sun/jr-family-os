@@ -1,0 +1,42 @@
+.business-monthly { min-width: 0; margin-bottom: 32px; font-size: 16px; line-height: 1.65; }
+.business-monthly-heading { margin-bottom: 24px; max-width: 75ch; }
+.business-monthly-heading h2 { margin: 0 0 8px; font-size: 24px; font-family: inherit; }
+.business-monthly p { margin: 6px 0; }
+.business-monthly-shop { padding: 24px; margin-bottom: 24px; min-width: 0; }
+.business-monthly-shop > header h3 { margin: 0; font-size: 21px; font-family: inherit; }
+.business-monthly-shop > header p, .business-monthly-record header p, .business-monthly-source { color: var(--muted); }
+.business-monthly-record { padding-top: 22px; margin-top: 22px; border-top: 1px solid var(--line); min-width: 0; }
+.business-monthly-record header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.business-monthly-record h4 { margin: 0; font-size: 18px; font-weight: 600; }
+.business-monthly-record header p { font-size: 14px; }
+.business-monthly-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+.business-monthly-figures dt { font-size: 14px; color: var(--muted); }
+.business-monthly-figures dd { margin: 4px 0 0; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.business-monthly .business-monthly-incomplete { color: var(--ruby); font-weight: 600; }
+.business-monthly-missing { padding-left: 22px; color: var(--ruby); margin: 12px 0; }
+.business-monthly-detail summary { min-height: 44px; padding: 8px 0; cursor: pointer; color: var(--green); font-weight: 600; }
+.business-monthly-detail summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.business-monthly-detail summary:focus-visible, .business-monthly-feedback button:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; }
+.business-monthly-detail h5 { margin: 14px 0 8px; font-size: 16px; }
+.business-monthly-detail ul { padding-left: 22px; }
+.business-monthly-detail li { margin: 8px 0; }
+.business-monthly-breakdown { margin: 8px 0 18px; }
+.business-monthly-breakdown > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 6px 0; }
+.business-monthly-breakdown dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.business-monthly-breakdown small { display: block; font-size: 14px; color: var(--muted); }
+.business-monthly-source, .business-monthly-scope { overflow-wrap: anywhere; }
+.business-monthly-source { font-size: 14px; }
+.business-monthly-scope { max-width: 75ch; }
+.business-monthly-feedback { margin-bottom: 24px; padding: 18px; }
+.business-monthly-feedback button { min-height: 44px; padding: 8px 14px; }
+@media (max-width: 1000px) {
+  .business-monthly-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .business-monthly-shop { padding: 18px; }
+  .business-monthly-heading h2 { font-size: 22px; }
+  .business-monthly-figures { gap: 14px 10px; }
+  .business-monthly-figures dd { font-size: 17px; }
+  .business-monthly-breakdown > div { grid-template-columns: 1fr; gap: 0; }
+  .business-monthly-breakdown dd { text-align: left; }
+}

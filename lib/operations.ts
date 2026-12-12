@@ -8,7 +8,7 @@ export function suppressOutgoingReminder(provider:string,kind:string,title:strin
   const number=normalize(title.slice(4));
   return !!number && configured.split(",").some(v=>normalize(v)===number);
 }
-const kinds = ["task", "message", "outgoing", "reservation", "blocked", "notice", "cancelled"];
+const kinds = ["task", "event", "message", "outgoing", "reservation", "blocked", "notice", "cancelled"];
 export function validEventRange(start:string|null|undefined,end:string|null|undefined){
  if(!end)return;
  if(!start||(start.length===10)!==(end.length===10)||Date.parse(end)<Date.parse(start))throw new Error("结束时间必须不早于开始时间；夜班请把结束日期选为次日");

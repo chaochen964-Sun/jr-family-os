@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser } from "../../chatgpt-auth";
-import { cleanItem, validEventRange, parseCalendar, providers, states, validateFeed, suppressOutgoingReminder, type Provider, type IncomingItem } from "../../../lib/operations";
-import {readCalendar,CalendarReadError} from "../../../lib/calendar-fetch";
+import { cleanItem, validEventRange, parseCalendar, providers, states, validateFeed } from "../../../lib/operations";
+import { syncRentalCalendars, syncRentalFeed, upsertOpsItems } from "../../../lib/sync-rental-calendars.ts";
 import { getHealthCalendar } from "../../../lib/family-health";
 
 export const dynamic = "force-dynamic";
@@ -27,40 +27,6 @@ async function body(request:Request) {
   let size=0, text=""; const decoder=new TextDecoder();
   for (;;) { const {value,done}=await reader.read(); if(done) break; size+=value.length; if(size>1_000_000){await reader.cancel();throw new Error("数据包超过 1MB");} text+=decoder.decode(value,{stream:true}); }
   return JSON.parse(text+decoder.decode());
-}
-async function upsert(owner:string,sourceId:string,items:IncomingItem[],provider="",now=new Date().toISOString()) {
-  const db=runtime().DB;
-  const keepSchedule=["apple_messages","airbnb_email","booking_email"].includes(provider);
-  const dueValue=keepSchedule?"CASE WHEN excluded.due_at IS NULL THEN ops_items.due_at ELSE excluded.due_at END":"excluded.due_at";
-  const endValue=keepSchedule?"CASE WHEN excluded.due_at IS NULL THEN ops_items.end_at ELSE excluded.end_at END":"excluded.end_at";
-  for(let offset=0;offset<items.length;offset+=50) {
-    await db.batch(items.slice(offset,offset+50).map(v=>db.prepare(`INSERT INTO ops_items
-      (id,source_id,owner_email,external_id,title,body,occurred_at,kind,status,next_step,due_at,end_at,source_url,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source_id,external_id) DO UPDATE SET
-      title=excluded.title,body=excluded.body,occurred_at=excluded.occurred_at,kind=excluded.kind,
-      status=CASE WHEN excluded.status='ignored' THEN CASE WHEN ops_items.status='week' OR ops_items.next_step LIKE '%下周%' OR lower(ops_items.next_step) LIKE '%next week%' THEN ops_items.status WHEN ops_items.status='done' THEN 'done' ELSE 'ignored' END WHEN ops_items.body<>excluded.body OR ops_items.title<>excluded.title OR ops_items.kind<>excluded.kind OR coalesce(ops_items.due_at,'')<>coalesce(${dueValue},'') OR coalesce(ops_items.end_at,'')<>coalesce(${endValue},'') THEN 'new' ELSE ops_items.status END,
-      due_at=${dueValue},end_at=${endValue},source_url=excluded.source_url,updated_at=excluded.updated_at`).bind(crypto.randomUUID(),sourceId,owner,v.externalId,v.title,v.body,v.occurredAt,v.kind,suppressOutgoingReminder(provider,v.kind,v.title,runtime().OPS_IGNORED_OUTGOING_NUMBERS||"")?"ignored":"new",v.nextStep||"",v.dueAt||null,v.endAt||null,v.sourceUrl||null,now)));
-  }
-}
-async function syncFeed(owner:string,source:Record<string,unknown>) {
-  const db=runtime().DB;
-  let phase="read";
-  try {
-    const raw=await readCalendar(String(source.feed_url),source.provider as Provider);
-    phase="parse";
-    const items=parseCalendar(raw,String(source.label)),stamp=new Date().toISOString();
-    phase="save";
-    await upsert(owner,String(source.id),items,"",stamp);
-    // Missing entries are not proof of cancellation: feeds often prune history.
-    // Their updated_at stays old, making staleness visible in the UI.
-    await db.prepare("UPDATE ops_sources SET status='connected',last_synced_at=?,detail=? WHERE id=? AND owner_email=?").bind(stamp,`网站直接读取 ${items.length} 个房态时段；请以平台为最终依据`,source.id,owner).run();
-    return {id:source.id,label:source.label,ok:true,count:items.length};
-  } catch(e) {
-    const code=e instanceof CalendarReadError?e.code:phase==="parse"?"PARSE":"SAVE";
-    const detail=e instanceof CalendarReadError?e.message:phase==="parse"?"日历格式暂不支持，请由助手核对日期与重复条目。":"日历已读取，但保存失败，请联系助手检查。";
-    await db.prepare("UPDATE ops_sources SET status='error',detail=? WHERE id=? AND owner_email=?").bind(`[${code}] ${detail}`,source.id,owner).run();
-    return {id:source.id,label:source.label,ok:false,code,detail};
-  }
 }
 export async function GET(request:Request) {
   try {
@@ -97,7 +63,18 @@ export async function POST(request:Request) {
     const isSync=["ingest","sync_calendars","sync_status","review_sms","dismiss_sms","add_calendar","import_calendar","save_agenda"].includes(input?.action);
     const owner=await authorize(request,isSync);if(!owner)return json({error:"请登录或检查同步授权"},401);
     const db=runtime().DB;
-    if(["save_agenda","update_item"].includes(input.action)&&typeof input.id==="string"&&input.id.startsWith("health:"))return json({error:"请在健康档案中修改预约；日历会同步更新。"},409);
+    if(["save_agenda","update_item","delete_item"].includes(input.action)&&typeof input.id==="string"&&input.id.startsWith("health:"))return json({error:"请在健康档案中修改预约；日历会同步更新。"},409);
+    if(input.action==="delete_item") {
+      if(typeof input.id!=="string"||!input.id||input.id.length>100)throw new Error("事项标识无效");
+      const existing=await db.prepare("SELECT id FROM ops_items WHERE id=? AND owner_email=? UNION ALL SELECT id FROM ops_deleted_items WHERE id=? AND owner_email=? LIMIT 1").bind(input.id,owner,input.id,owner).first();
+      if(!existing)return json({error:"这条事项不存在或无法访问"},404);
+      await db.batch([
+        db.prepare("INSERT INTO ops_deleted_items (id,owner_email,source_id,external_id) SELECT id,owner_email,source_id,external_id FROM ops_items WHERE id=? AND owner_email=? ON CONFLICT DO NOTHING").bind(input.id,owner),
+        db.prepare("DELETE FROM ops_notes WHERE task_id=? AND owner_email=?").bind(input.id,owner),
+        db.prepare("DELETE FROM ops_items WHERE id=? AND owner_email=?").bind(input.id,owner),
+      ]);
+      return json({ok:true,deletedId:input.id});
+    }
     if(input.action==="review_sms") {
       const result=await db.prepare("SELECT i.id,i.title,i.status,i.next_step,i.due_at FROM ops_items i JOIN ops_sources s ON s.id=i.source_id WHERE i.owner_email=? AND s.provider='apple_messages' ORDER BY i.occurred_at DESC LIMIT 500").bind(owner).all();
       return json({ok:true,items:result.results,hasOutgoingIgnoreRule:!!runtime().OPS_IGNORED_OUTGOING_NUMBERS});
@@ -118,11 +95,12 @@ export async function POST(request:Request) {
     }
     if(input.action==="create_item") {
       if(!states.includes(input.status))throw new Error("请选择事项状态");
-      const item=cleanItem({externalId:crypto.randomUUID(),title:input.title,body:input.body||"",occurredAt:new Date().toISOString(),dueAt:input.dueAt,endAt:input.endAt,kind:"task",nextStep:input.nextStep});
+      const kind=input.kind==="event"?"event":"task";
+      const item=cleanItem({externalId:`${kind}:${crypto.randomUUID()}`,title:input.title,body:input.body||"",occurredAt:new Date().toISOString(),dueAt:input.dueAt,endAt:input.endAt,kind,nextStep:input.nextStep});
       validEventRange(item.dueAt,item.endAt);
       const id=`${owner}:manual`;
       await db.prepare("INSERT INTO ops_sources (id,owner_email,provider,label,status) VALUES (?,?,'manual','我的安排','connected') ON CONFLICT(id) DO NOTHING").bind(id,owner).run();
-      await upsert(owner,id,[item]);
+      await upsertOpsItems(db,owner,id,[item]);
       await db.prepare("UPDATE ops_items SET status=? WHERE source_id=? AND external_id=? AND owner_email=?").bind(input.status,id,item.externalId,owner).run();
       return json({ok:true});
     }
@@ -133,7 +111,7 @@ export async function POST(request:Request) {
       await db.prepare("INSERT INTO ops_sources (id,owner_email,provider,label,status,detail) VALUES (?,?,?,?,'needs_setup',?) ON CONFLICT(id) DO UPDATE SET label=excluded.label").bind(id,owner,input.provider,input.label,detail).run();
       const source=await db.prepare("SELECT enabled FROM ops_sources WHERE id=? AND owner_email=?").bind(id,owner).first<{enabled:number}>();
       if(!source?.enabled)return json({error:"该来源已暂停"},409);
-      await upsert(owner,id,items,input.provider);
+      await upsertOpsItems(db,owner,id,items,input.provider,undefined,runtime().OPS_IGNORED_OUTGOING_NUMBERS);
       await db.prepare("UPDATE ops_sources SET status='connected',last_synced_at=?,detail=? WHERE id=? AND owner_email=?").bind(new Date().toISOString(),detail,id,owner).run();
       return json({ok:true,received:items.length});
     }
@@ -143,7 +121,7 @@ export async function POST(request:Request) {
       const existing=await db.prepare("SELECT id FROM ops_sources WHERE owner_email=? AND feed_url=?").bind(owner,url).first();
       if(existing)return json({ok:true,id:existing.id,alreadyExists:true});
       await db.prepare("INSERT INTO ops_sources (id,owner_email,provider,label,feed_url,status) VALUES (?,?,?,?,?,'needs_setup')").bind(id,owner,input.provider,input.label.trim(),url).run();
-      return json(await syncFeed(owner,{id,provider:input.provider,label:input.label.trim(),feed_url:url}));
+      return json(await syncRentalFeed(db,owner,{id,provider:input.provider,label:input.label.trim(),feed_url:url}));
     }
     if(input.action==="import_calendar") {
       if(typeof input.id!=="string"||typeof input.raw!=="string"||new TextEncoder().encode(input.raw).length>750000)throw new Error("日历文件无效或过大");
@@ -151,14 +129,13 @@ export async function POST(request:Request) {
       if(!source)return json({error:"日历来源不存在"},404);
       if(!source.enabled)return json({error:"该来源已暂停"},409);
       const items=parseCalendar(input.raw,String(source.label)),stamp=new Date().toISOString();
-      await upsert(owner,String(source.id),items,"",stamp);
+      await upsertOpsItems(db,owner,String(source.id),items,"",stamp);
       await db.prepare("UPDATE ops_sources SET status='connected',last_synced_at=?,detail=? WHERE id=? AND owner_email=?").bind(stamp,`通过文件或电脑端读取 ${items.length} 个房态时段；尚非后台自动同步`,source.id,owner).run();
       return json({ok:true,id:source.id,count:items.length});
     }
     if(input.action==="sync_calendars") {
       if(input.id!==undefined&&typeof input.id!=="string")throw new Error("日历来源无效");
-      const sources=await db.prepare("SELECT * FROM ops_sources WHERE owner_email=? AND feed_url IS NOT NULL AND enabled=1"+(input.id?" AND id=?":"")).bind(...(input.id?[owner,input.id]:[owner])).all();
-      const results=await Promise.all(sources.results.map(s=>syncFeed(owner,s)));return json({ok:results.every(r=>r.ok),results});
+      const results=await syncRentalCalendars(db,owner,input.id);return json({ok:results.every(r=>r.ok),results});
     }
     if(input.action==="save_agenda"){
       if(typeof input.id!=="string"||!states.includes(input.status))throw new Error("日程参数不正确");

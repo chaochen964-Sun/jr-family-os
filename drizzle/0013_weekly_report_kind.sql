@@ -1,0 +1,1 @@
+ALTER TABLE `ops_notes` ADD `kind` text DEFAULT 'note' NOT NULL;

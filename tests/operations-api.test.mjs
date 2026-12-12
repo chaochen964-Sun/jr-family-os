@@ -4,9 +4,14 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import ts from 'typescript';
 
-test('operations: authorization, persistence, deduplication and pause', async () => {
+test('operations: authorization, persistence, deduplication and pause', async (context) => {
+  context.mock.timers.enable({apis:['Date'],now:Date.parse('2026-09-21T00:00:00Z')});
   const sqlite=new DatabaseSync(':memory:');
+  sqlite.exec(readFileSync(new URL('../drizzle/0012_operation_deletions.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('../drizzle/0005_lethal_mystique.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../drizzle/0006_woozy_the_fallen.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../drizzle/0013_weekly_report_kind.sql',import.meta.url),'utf8'));
+  sqlite.exec('PRAGMA foreign_keys=ON');
   sqlite.exec(readFileSync(new URL('../drizzle/0009_safe_barracuda.sql',import.meta.url),'utf8'));
   function prepare(sql){let values=[];return {
     bind(...args){values=args;return this;},
@@ -14,13 +19,13 @@ test('operations: authorization, persistence, deduplication and pause', async ()
     async first(){return sqlite.prepare(sql).get(...values)||null;},
     async all(){return {results:sqlite.prepare(sql).all(...values)};},
   };}
-  globalThis.__opsTestEnv={OPS_OWNER_EMAIL:'owner@example.com',OPS_SYNC_TOKEN:'test-key',DB:{prepare,batch:async statements=>Promise.all(statements.map(s=>s.run()))}};
+  globalThis.__opsTestEnv={OPS_OWNER_EMAIL:'owner@example.com',OPS_SYNC_TOKEN:'test-key',DB:{prepare,batch:async statements=>{sqlite.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());sqlite.exec('COMMIT');return results;}catch(e){sqlite.exec('ROLLBACK');throw e;}}}};
   globalThis.__opsTestUser=null;
   let source=readFileSync(new URL('../app/api/operations/route.ts',import.meta.url),'utf8');
   source=source.replace('import { env } from "cloudflare:workers";','const env = globalThis.__opsTestEnv;')
     .replace('import { getChatGPTUser } from "../../chatgpt-auth";','const getChatGPTUser=async()=>globalThis.__opsTestUser;')
     .replace('"../../../lib/operations"',JSON.stringify(new URL('../lib/operations.ts',import.meta.url).href))
-    .replace('"../../../lib/calendar-fetch"',JSON.stringify(new URL('../lib/calendar-fetch.ts',import.meta.url).href))
+    .replace('"../../../lib/sync-rental-calendars.ts"',JSON.stringify(new URL('../lib/sync-rental-calendars.ts',import.meta.url).href))
     .replace('"../../../lib/family-health"',JSON.stringify(new URL('../lib/family-health.ts',import.meta.url).href));
   const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
   const api=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
@@ -39,7 +44,7 @@ test('operations: authorization, persistence, deduplication and pause', async ()
   const single=await api.GET(new Request('https://test.example/api/operations?item='+encodeURIComponent(manualId)));
   assert.equal(single.status,200);assert.equal((await single.json()).item.id,manualId);
   assert.equal((await api.GET(new Request('https://test.example/api/operations?item=missing'))).status,404);
-  const agendaPayload={action:'save_agenda',id:manualId,title:'Arrange cleaner',body:'示例门店, proposed',nextStep:'Alex to confirm',dueAt:'2026-09-21T09:00:00+10:00',endAt:'2026-09-21T10:00:00+10:00',status:'new'};
+  const agendaPayload={action:'save_agenda',id:manualId,title:'Arrange cleaner',body:'Store B, proposed',nextStep:'Alex to confirm',dueAt:'2026-09-21T09:00:00+10:00',endAt:'2026-09-21T10:00:00+10:00',status:'new'};
   assert.equal((await api.POST(request(agendaPayload))).status,401);
   assert.equal((await api.POST(request(agendaPayload,{Origin:'https://test.example'}))).status,200);
   assert.equal((await api.POST(request({...agendaPayload,endAt:'2026-09-20T10:00:00+10:00'},{Origin:'https://test.example'}))).status,400);
@@ -140,6 +145,34 @@ test('operations: authorization, persistence, deduplication and pause', async ()
     await api.POST(request({action:'toggle_source',id:saved.id,enabled:false},{Origin:'https://test.example'}));
     assert.equal((await api.POST(request({action:'import_calendar',id:saved.id,raw:ics},syncHeaders))).status,409);
   } finally {globalThis.fetch=originalFetch;}
+  // Drop deletes content and linked notes; retries and imports cannot resurrect it.
+  const drop={action:'delete_item',id:manualId};
+  assert.equal((await api.POST(request(drop))).status,401);
+  assert.equal((await api.POST(request(drop,{Origin:'https://evil.example'}))).status,401);
+  globalThis.__opsTestUser=null;
+  assert.equal((await api.POST(request(drop,{'x-jr-sync-key':'test-key'}))).status,401);
+  globalThis.__opsTestUser={email:'owner@example.com'};
+  sqlite.prepare("INSERT INTO ops_notes (id,owner_email,title,body,task_id,created_at,updated_at) VALUES ('linked',?,'receipt','private original',?,'2026-09-01','2026-09-01')").run('owner@example.com',manualId);
+  sqlite.exec("CREATE TRIGGER deletion_failure BEFORE DELETE ON ops_items BEGIN SELECT RAISE(ABORT,'simulated deletion failure'); END");
+  assert.equal((await api.POST(request(drop,{Origin:'https://test.example'}))).status,400);
+  assert.ok(sqlite.prepare('SELECT id FROM ops_notes WHERE id=?').get('linked'));
+  assert.equal(sqlite.prepare('SELECT id FROM ops_deleted_items WHERE id=?').get(manualId),undefined);
+  sqlite.exec('DROP TRIGGER deletion_failure');
+  assert.equal((await api.POST(request(drop,{Origin:'https://test.example'}))).status,200);
+  assert.equal(sqlite.prepare('SELECT id FROM ops_items WHERE id=?').get(manualId),undefined);
+  assert.equal(sqlite.prepare('SELECT id FROM ops_notes WHERE id=?').get('linked'),undefined);
+  assert.equal((await api.GET(new Request('https://test.example/api/operations?item='+manualId))).status,404);
+  assert.equal((await api.POST(request(drop,{Origin:'https://test.example'}))).status,200);
+  assert.equal((await api.POST(request({...drop,id:'unknown'},{Origin:'https://test.example'}))).status,404);
+  await api.POST(request({action:'toggle_source',id:sms.id,enabled:true},{Origin:'https://test.example'}));
+  assert.equal((await api.POST(request({...drop,id:item.id},{Origin:'https://test.example'}))).status,200);
+  await api.POST(request(ingest,{'x-jr-sync-key':'test-key'}));
+  data=await (await get()).json();assert.equal(data.items.some(i=>i.external_id==='message-1'),false);
+  assert.ok(data.items.some(i=>i.id===daily.id));
+  sqlite.prepare("INSERT INTO ops_sources (id,owner_email,provider,label) VALUES ('other-source','other@example.com','manual','Other')").run();
+  sqlite.prepare("INSERT INTO ops_items (id,source_id,owner_email,external_id,title,body,occurred_at,kind,updated_at) VALUES ('other-task','other-source','other@example.com','other','private','','2026-09-01','task','2026-09-01')").run();
+  assert.equal((await api.POST(request({...drop,id:'other-task'},{Origin:'https://test.example'}))).status,404);
+  assert.ok(sqlite.prepare("SELECT id FROM ops_items WHERE id='other-task'").get());
   sqlite.close();
   delete globalThis.__opsTestEnv;delete globalThis.__opsTestUser;
 });

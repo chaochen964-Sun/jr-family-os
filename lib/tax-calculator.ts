@@ -1,15 +1,18 @@
+import { calculateRentalPortfolio, type RentalProperty } from "./rental-tax.ts";
+export { blankRentalProperty, rentalExpenseFields, calculateRentalProperty, calculateQldLandTax } from "./rental-tax.ts";
+export type { RentalProperty, RentalExpenseKey } from "./rental-tax.ts";
 import { calculateResidentTax2025, TaxError, type TaxRecord } from "./annual-tax.ts";
 import { parseFinanceAmount } from "./monthly-finance.ts";
 
 export type TaxCalculatorInput = {
-  mode: "total" | "parts"; taxable: string; salary: string; trust: string;
+  mode: "total" | "parts" | "rental"; properties?: RentalProperty[]; nonRentalDeductions?: string; taxable: string; salary: string; trust: string;
   rental: string; other: string; deductions: string; medicare: TaxRecord["medicare"];
 };
 export function blankTaxCalculator(): TaxCalculatorInput {
   return { mode: "total", taxable: "", salary: "", trust: "", rental: "", other: "", deductions: "", medicare: "ordinary" };
 }
 export function calculateTaxScenario(input: TaxCalculatorInput) {
-  if (!["total", "parts"].includes(input.mode)) throw new TaxError("请选择有效的试算方式");
+  if (!["total", "parts", "rental"].includes(input.mode)) throw new TaxError("请选择有效的试算方式");
   const read = (value: string) => {
     if (typeof value !== "string" || value.length > 40) throw new TaxError("请输入有效的试算金额");
     const amount = parseFinanceAmount(value);
@@ -17,18 +20,19 @@ export function calculateTaxScenario(input: TaxCalculatorInput) {
     return amount;
   };
   let income: number, deductions = 0;
+  const portfolio = input.mode === "rental" ? calculateRentalPortfolio(input.properties ?? []) : null;
   if (input.mode === "total") {
     const amount = read(input.taxable);
     if (amount === null) return null;
     income = amount;
   } else {
-    const parts = [input.salary,input.trust,input.rental,input.other].map(read), deduction = read(input.deductions);
-    if (parts.every(v => v === null) && deduction === null) return null;
-    income = parts.reduce<number>((sum,v) => sum + (v ?? 0),0);
-    deductions = deduction ?? 0;
+    const parts = [input.salary,input.trust,...(input.mode === "rental" ? [] : [input.rental]),input.other].map(read), deduction = read(input.mode === "rental" ? input.nonRentalDeductions ?? "" : input.deductions);
+    if (parts.every(v => v === null) && deduction === null && !portfolio?.entered) return null;
+    income = parts.reduce<number>((sum,v) => sum + (v ?? 0),0) + (portfolio?.income ?? 0);
+    deductions = (deduction ?? 0) + (portfolio?.deductions ?? 0);
   }
   const taxableCents = Math.max(0,income - deductions);
-  return { income, deductions, taxableCents, result: calculateResidentTax2025(taxableCents,input.medicare) };
+  return { income, deductions, taxableCents, portfolio, result: calculateResidentTax2025(taxableCents,input.medicare) };
 }
 
 const dollars = (cents: number) => new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(cents / 100);

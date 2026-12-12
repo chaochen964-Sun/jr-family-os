@@ -1,1 +1,4 @@
-export const demoFinance = { currency: "AUD", income: 1000, expense: 800, note: "Fictional example only" } as const;
+export const financeBaseline = {
+  currency: "AUD",
+  householdAndShortStay: [] as { month: string; householdIncome: number; householdExpense: number; householdSurplus: number; shortStaySurplus: number; operatingSurplus: number }[],
+} as const;

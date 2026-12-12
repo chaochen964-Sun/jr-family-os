@@ -7,7 +7,7 @@ export async function readCalendar(url:string,provider:Provider,fetcher:typeof f
   let current=validateFeed(url,provider);
   for(let hop=0;hop<4;hop++){
     let response:Response;
-    try{response=await fetcher(current,{redirect:'manual',signal:AbortSignal.timeout(15000),headers:{Accept:'text/calendar, text/plain;q=0.9'}});}catch{throw new CalendarReadError('NETWORK','服务器无法读取平台日历；可由电脑端同步，或稍后重试。');}
+    try{response=await fetcher(current,{redirect:'manual',signal:AbortSignal.timeout(15000),headers:{Accept:'text/calendar, text/plain;q=0.9',...(provider==='vrbo_ical'?{'User-Agent':'JR-Family-OS/1.0 (calendar sync)'}:{})}});}catch{throw new CalendarReadError('NETWORK','服务器无法读取平台日历；可由电脑端同步，或稍后重试。');}
     if(response.status>=300&&response.status<400){
       const location=response.headers.get('location');await response.body?.cancel();
       if(!location)throw new CalendarReadError('REDIRECT','平台返回了不完整的日历跳转。');

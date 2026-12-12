@@ -1,0 +1,45 @@
+.study-switch {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin-bottom: .9rem;
+}
+.study-switch button, .study-week-controls select, .study-week-controls button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: .5rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel, #fffcf2);
+}
+.study-switch button, .study-week-controls button, .study-disclosure summary { cursor: pointer; }
+.study-switch button[aria-pressed="true"] { background: var(--green); color: #fff; border-color: var(--green); }
+.study-switch button:hover:not([aria-pressed="true"]), .study-week-controls button:hover { background: var(--sage); }
+.study-switch button:focus-visible, .study-week-controls :is(button, select):focus-visible, .study-disclosure summary:focus-visible {
+  outline: 2px solid var(--green-2);
+  outline-offset: 2px;
+}
+.finance-study-plan, .finance-study-log { margin-bottom: 1rem; line-height: 1.6; min-width: 0; }
+.finance-study-plan h2, .finance-study-log h3 { margin: 0 0 .5rem; }
+.finance-study-plan h3 { margin: 1rem 0 .2rem; }
+.study-schedule { display: flex; gap: .25rem 1rem; flex-wrap: wrap; margin: 0; }
+.study-schedule span { font-variant-numeric: tabular-nums; }
+.study-muted { color: var(--muted); font-size: .9375rem; margin: .35rem 0; }
+.study-week-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem .8rem; margin: 1rem 0; }
+.study-tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem; margin: .85rem 0; }
+.study-tracks > section { border-top: 1px solid var(--line); padding-top: .7rem; overflow-wrap: anywhere; }
+.study-tracks h4 { margin: 0 0 .35rem; font-size: 1rem; }
+.study-tracks p { margin: .3rem 0; }
+.study-disclosure { border-top: 1px solid var(--line); }
+.study-disclosure summary { padding: .7rem 0; color: var(--green); }
+.study-disclosure p, .study-disclosure ol { margin: 0 0 .7rem; }
+.study-log-entry { margin: 0; }
+.study-log-entry > div { margin: .55rem 0; }
+.study-log-entry dt { color: var(--muted); font-size: .875rem; }
+.study-log-entry dd { margin: 0; }
+@media (max-width: 720px) {
+  .study-tracks { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .study-week-controls select { width: 100%; min-width: 0; }
+}

@@ -23,7 +23,7 @@ test('night shifts accept 12-hour input, roll over dates and save a valid interv
  assert.equal(onDay(continuation,'2026-10-01'),true);
  assert.equal(onDay({...continuation,end_at:'2026-10-01T00:00:00+10:00'},'2026-10-01'),false);
 });
-const item:AgendaItem={id:'reservation-a',title:'示例房源 B · Reserved',body:'Source record',next_step:'',status:'week',source_label:'示例房源 B',source_enabled:1,source_status:'connected',provider:'airbnb_ical',kind:'reservation',due_at:'2026-09-21',end_at:'2026-09-23',updated_at:'2026-09-05T01:00:00Z',last_synced_at:'2026-09-05T01:00:00Z'};
+const item:AgendaItem={id:'reservation-a',title:'4 bedrooms Lakeview · Reserved',body:'Source record',next_step:'',status:'week',source_label:'4 bedrooms Lakeview',source_enabled:1,source_status:'connected',provider:'airbnb_ical',kind:'reservation',due_at:'2026-09-21',end_at:'2026-09-23',updated_at:'2026-09-05T01:00:00Z',last_synced_at:'2026-09-05T01:00:00Z'};
 test('Brisbane dates, leap years and year navigation',()=>{
  assert.equal(localDay('2026-09-05T16:30:00Z'),'2026-09-06');
  assert.equal(shiftMonth('2026-12',1),'2027-01');
@@ -41,12 +41,12 @@ test('stays appear only on arrival and departure, never on occupied middle days'
  assert.equal(stale(item),false);
  assert.equal(stale({...item,updated_at:'2026-09-04T01:00:00Z'}),true);
 });
-test('示例房源 B 示例负责人, 示例房源 HW and 示例协作者 notes appear only on their checkout day',()=>{
+test('Lakeview Sam, Sample’s Nest HW and 小甲 notes appear only on their checkout day',()=>{
  const examples=[
-  {...item,due_at:'2026-09-01',end_at:'2026-09-08',next_step:'周二8/9退房 清洁负责人 示例负责人',expected:'示例房源 B · 退租',person:'示例负责人'},
-  {...item,title:'示例房源 #2 · Reserved',source_label:'示例房源 #2',due_at:'2026-09-05',end_at:'2026-09-12',next_step:'确认入住 退房日清洁负责人 HW',expected:'示例房源 #2 · 退租',person:'HW'},
-  {...item,title:"示例房源 #1 · CLOSED - Not available",source_label:"示例房源 #1",provider:'booking_ical',kind:'blocked',due_at:'2026-09-05',end_at:'2026-09-13',next_step:'房态来源Airbnb 9.13退租安排 示例协作者',expected:'示例房源 #1 · 不可用结束（待核实）',person:'示例协作者'},
-  {...item,title:'示例房源 B · CLOSED - Not available',provider:'booking_ical',kind:'blocked',due_at:'2026-09-09',end_at:'2026-09-13',next_step:'房态来源 airbnb 退房人示例协作者',expected:'示例房源 B · 不可用结束（待核实）',person:'示例协作者'},
+  {...item,due_at:'2026-09-01',end_at:'2026-09-08',next_step:'周二8/9退房 清洁负责人 Sam',expected:'Lakeview · 退租',person:'Sam'},
+  {...item,title:'Samples nest #2 · Reserved',source_label:'Samples nest #2',due_at:'2026-09-05',end_at:'2026-09-12',next_step:'确认入住 退房日清洁负责人 HW',expected:'Sample’s Nest #2 · 退租',person:'HW'},
+  {...item,title:"Sample's nest #1 · CLOSED - Not available",source_label:"Sample's nest #1",provider:'booking_ical',kind:'blocked',due_at:'2026-09-05',end_at:'2026-09-13',next_step:'房态来源Airbnb 9.13退租安排 小甲',expected:'Sample’s Nest #1 · 不可用结束（待核实）',person:'小甲'},
+  {...item,title:'4 bedroom Lakeview · CLOSED - Not available',provider:'booking_ical',kind:'blocked',due_at:'2026-09-09',end_at:'2026-09-13',next_step:'房态来源 airbnb 退房人小甲',expected:'Lakeview · 不可用结束（待核实）',person:'小甲'},
  ];
  for(const row of examples){
   const before=JSON.stringify(row);
@@ -59,17 +59,17 @@ test('示例房源 B 示例负责人, 示例房源 HW and 示例协作者 notes 
  }
 });
 test('email stays use local arrival/checkout dates and do not appear among personal multi-day plans',()=>{
- const email={...item,provider:'airbnb_email',title:'示例房源 #2 · Alex · 9月5–12日入住',source_label:'Airbnb 邮件',due_at:'2026-09-05T14:00:00+10:00',end_at:'2026-09-12T10:00:00+10:00'};
+ const email={...item,provider:'airbnb_email',title:'Sample’s Nest #2 · Alex · 9月5–12日入住',source_label:'Airbnb 邮件',due_at:'2026-09-05T14:00:00+10:00',end_at:'2026-09-12T10:00:00+10:00'};
  assert.equal(isRentalItem(email),true);
  assert.equal(onDay(email,'2026-09-06'),false);
  assert.equal(onDay(email,'2026-09-12'),true);
  assert.equal(dayLabel(email,'2026-09-05'),'入住 · 14:00');
  assert.equal(dayLabel(email,'2026-09-12'),'退租 · 10:00 · 不占当晚');
- assert.equal(rentalDayTitle(email,'2026-09-12'),'示例房源 #2 · 退租');
+ assert.equal(rentalDayTitle(email,'2026-09-12'),'Sample’s Nest #2 · 退租');
  assert.equal(isRentalItem({...email,kind:'notice'}),false);
 });
 test('blocked dates never become platform-confirmed bookings because of a status or cleaner note',()=>{
- const blocked={...item,provider:'booking_ical',kind:'blocked',next_step:'清洁负责人 示例负责人'};
+ const blocked={...item,provider:'booking_ical',kind:'blocked',next_step:'清洁负责人 Sam'};
  assert.equal(dayLabel(blocked,'2026-09-21'),'不可用开始（待核实）');
  assert.equal(dayLabel(blocked,'2026-09-23'),'不可用结束（待核实） · 不占当晚');
  assert.equal(blocked.kind,'blocked');

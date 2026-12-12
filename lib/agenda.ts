@@ -14,8 +14,13 @@ export function onDay(item:AgendaItem,day:string){
  return !!item.due_at&&localDay(item.due_at)<=day&&localDay(item.end_at||item.due_at)>=day&&!(item.end_at&&item.end_at.length>10&&localDay(item.end_at)===day&&clockTime(item.end_at)==="00:00"&&localDay(item.due_at)!==day);
 }
 export function rentalPropertyLabel(item:AgendaItem){
- const name=item.provider.endsWith("_ical") ? item.source_label : item.title?.split(/\s*·\s*/)[0];
- return name||item.title?.split(/\s*·\s*/)[0]||"短租房源";
+ const name=item.source_label||item.title;
+ const all=`${name} ${item.title}`;
+ const nest=all.match(/sample[’']?s?\s*nest\s*#?\s*([12])/i);
+ if(nest)return `Sample’s Nest #${nest[1]}`;
+ if(/lakeview/i.test(all))return "Lakeview";
+ if(/king.?sized|king.*ensuit/i.test(all))return "Kingsized Ensuite";
+ return item.title?.split(/\s*·\s*/)[0]||name||"短租房源";
 }
 export function rentalAction(item:AgendaItem,day:string){
  const boundary=rentalBoundary(item,day);

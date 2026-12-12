@@ -50,7 +50,7 @@ test('formula strings reflect Medicare phase-in, full levy, unknown and exempt a
 
 const source=readFileSync(new URL('../app/tax-calculator.tsx',import.meta.url),'utf8').replace('"react"',JSON.stringify(import.meta.resolve('react'))).replace('"../lib/tax-calculator"',JSON.stringify(new URL('../lib/tax-calculator.ts',import.meta.url).href));
 const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText.replaceAll('"react/jsx-runtime"',JSON.stringify(import.meta.resolve('react/jsx-runtime')));
-const {TaxCalculator,TaxCalculatorResult}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
+const {TaxCalculator,TaxCalculatorResult,RentalPropertyResult,QldLandTax}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
 const render=(input) => renderToStaticMarkup(createElement(TaxCalculatorResult,{input:{...blankTaxCalculator(),...input}}));
 test('calculator renders formulas with visible scope, hypothetical state, exclusions and reset', () => {
   const html=renderToStaticMarkup(createElement(TaxCalculator));
@@ -72,4 +72,19 @@ test('temporary calculations have no record writes, reads or browser storage', (
   assert.equal(blankTaxCalculator().taxable,'');
   const annual=readFileSync(new URL('../app/annual-tax.tsx',import.meta.url),'utf8');
   assert.ok(annual.indexOf('<TaxCalculator />')>annual.indexOf('<TaxEditor person={p} />'));
+});
+
+
+test('rental worksheet and land tax display their scope and never show stale invalid results', async () => {
+ const {blankRentalProperty}=await import('../lib/rental-tax.ts');
+ const html=renderToStaticMarkup(createElement(TaxCalculator));
+ assert.match(html,/工资＋出租房明细/); assert.match(html,/添加出租房/); assert.match(html,/本人金额（不再乘产权）/); assert.match(html,/不含下方出租房费用/);
+ const p={...blankRentalProperty(),rent:'40000',share:'50'};
+ assert.match(renderToStaticMarkup(createElement(RentalPropertyResult,{property:p})),/\$20,000.00/);
+ const land=(value,eligible=true)=>renderToStaticMarkup(createElement(QldLandTax,{value,eligible,onChange:()=>{},onEligible:()=>{}}));
+ assert.match(land('680000'),/预计地税 \$1,300.00/);
+ assert.doesNotMatch(land('680000',false),/预计地税/);
+ assert.match(land('bad'),/role="alert"/); assert.doesNotMatch(land('bad'),/预计地税/);
+ assert.match(land('680000'),/不自动计入/);
+ assert.match(render({mode:'rental',properties:[p]}),/出租房汇总 · 本人份额/);
 });

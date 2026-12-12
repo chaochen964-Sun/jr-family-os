@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <circle cx="64" cy="64" r="58" fill="#3f865f"/>
+  <circle cx="64" cy="64" r="53" fill="none" stroke="#d8f0df" stroke-width="3" opacity=".72"/>
+  <text x="64" y="66" fill="#fff" stroke="#24583d" stroke-width="2" paint-order="stroke" text-anchor="middle" dominant-baseline="middle" font-family="PingFang SC, Songti SC, Noto Sans CJK SC, sans-serif" font-size="42" font-weight="800">培训</text>
+</svg>

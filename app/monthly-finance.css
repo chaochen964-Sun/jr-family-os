@@ -74,7 +74,8 @@
 .mf-summary-note { color: #665b4c; font-size: 12px; line-height: 1.7; margin: 12px 0 20px; }
 .mf-fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 .mf-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 20px; }
-.mf-controls label { font-size: 12px; display: grid; gap: 6px; }
+.mf-controls label { font-size: 12px; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; gap: 6px; }
+.mf-controls input[type=date] { max-width: 100%; }
 .mf-controls small { max-width: 350px; color: #5c6d60; line-height: 1.6; }
 .mf-tabs { display: flex; gap: 6px; border-bottom: 1px solid #cbdace; margin-bottom: 18px; padding-bottom: 10px; }
 .jr-finance .mf-tabs button { border: 0; background: transparent; padding: 12px 20px; font-weight: 600; }
@@ -101,9 +102,16 @@
 .mf-entry { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(140px, .6fr) 65px; align-items: end; gap: 12px; padding: 12px 0; border-top: 1px solid #e5e9df; }
 .mf-entry.mf-property { grid-template-columns: minmax(140px, 1fr) minmax(120px, .6fr) minmax(120px, .6fr) 65px; }
 .mf-entry label { display: grid; gap: 6px; min-width: 0; }
+.mf-valuation-date { grid-column: 1 / -1; margin: 0; color: var(--text, #233455); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.mf-valuation-date span { display: block; color: var(--muted, #5f6471); }
 .mf-entry label span { font-size: 12px; color: #5a6c5e; }
 .jr-finance .mf-remove { padding: 8px; font-size: 12px; border-color: transparent; color: #97203e; background: transparent; }
 .jr-finance .mf-add { margin-top: 14px; background: #eef6ef; }
+.mf-entry-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.jr-finance .mf-entry-actions .mf-add { margin-top: 0; min-height: 44px; }
+.mf-quick-add { display: grid; gap: 6px; min-width: 0; flex: 1 1 240px; max-width: 100%; }
+.mf-quick-add span { color: var(--muted, #5f6471); font-size: 14px; }
+.jr-finance .mf-quick-add select { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line, #7c8395); border-radius: 6px; background: var(--paper, #fffcf2); color: var(--text, #233455); font-size: 16px; }
 .mf-empty { color: #7c7769; font-size: 13px; padding: 12px 0; }
 .mf-close { margin: 22px 0; }
 .mf-month-note { display: grid; gap: 8px; font-size: 13px; }
@@ -113,6 +121,8 @@
 .mf-close > small { color: #636f61; font-size: 12px; }
 .mf-savebar { position: sticky; bottom: 12px; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 15px; background: #fffcf4f5; border: 1px solid #c5d0c2; box-shadow: 0 5px 18px #17432912; padding: 14px 18px; border-radius: 12px; }
 .mf-savebar strong { display: block; font-size: 14px; }
+.mf-savebar > div { min-width: 0; }
+.mf-last-edit { display: block; margin-top: 4px; font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 .mf-savebar small { display: block; color: #5e6c5f; font-size: 12px; margin-top: 4px; }
 .jr-finance .mf-savebar .primary { background: #a91b43; color: white; border-color: #a91b43; min-width: 120px; }
 .mf-help, .mf-history, .mf-legacy { margin-top: 20px; padding: 16px; border: 1px solid #d4ddd0; border-radius: 12px; background: #fcfaf2; }
@@ -154,7 +164,9 @@
   .mf-monthbar { padding: 12px; gap: 8px; } .mf-monthbar small { margin: 0; width: 100%; } .mf-monthbar label { font-size: 13px; }
   .jr-finance input[type=month] { width: 145px; }
   .mf-overview { gap: 8px; } .mf-overview article { padding: 14px; } .mf-overview strong { font-size: 21px; }
-  .mf-controls { align-items: center; } .mf-controls small { width: 100%; max-width: none; }
+  .mf-controls { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .mf-controls > button { min-width: 0; width: 100%; white-space: normal; }
+  .mf-controls small { width: 100%; max-width: none; }
   .mf-tabs { gap: 3px; } .jr-finance .mf-tabs button { flex: 1; padding: 10px 8px; font-size: 13px; }
   .mf-ledger { padding: 15px; } .mf-ledger-head { gap: 12px; } .mf-ledger-head > span { font-size: 16px; }
   .mf-entry, .mf-entry.mf-property { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
@@ -164,3 +176,18 @@
   .mf-savebar { bottom: 6px; padding: 12px; } .mf-savebar small { max-width: 180px; line-height: 1.5; }
   .mf-insights { padding: 15px; } .mf-ai { flex-direction: column; align-items: stretch; } .mf-insight-title { flex-wrap: wrap; }
 }
+
+.tc-property { min-width: 0; margin: 16px 0; padding: 16px; border: 1px solid #c6d9c9; border-radius: 12px; }
+.tc-property legend { font-weight: 600; padding: 0 8px; }
+.tc-expense-details { margin: 16px 0; }
+.tc-expense-details summary, .tc-land-tax summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+.tc-expense-row { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1.3fr) minmax(70px,.7fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid #d1decd; }
+.tc-expense-row label { display: grid; gap: 6px; align-content: start; font-size: 13px; }
+.tc-expense-row input, .tc-expense-row select, .tc-property input { width: 100%; min-width: 0; box-sizing: border-box; }
+.tc-property-result { margin: 14px 0; background: #edf4ee; padding: 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.tc-property-result p { margin: 0 0 6px; }
+.tc-property-result small { line-height: 1.7; }
+.tc-land-tax { margin-top: 24px; padding: 12px 18px; border: 1px solid #c6d9c9; border-radius: 12px; line-height: 1.7; }
+.tc-land-eligibility { display: flex; align-items: flex-start; gap: 8px; }
+.tc-land-eligibility input { width: auto; margin-top: 6px; }
+@media(max-width: 700px) { .tc-expense-row { grid-template-columns: minmax(0,1fr) minmax(90px,.6fr); } .tc-expense-row label:first-child { grid-column: 1 / -1; } .tc-property { padding: 12px; } }

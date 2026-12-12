@@ -1,5 +1,3 @@
-const SITE=process.env.FAMILY_OS_SITE_URL;
-if(!SITE)throw new Error('Set FAMILY_OS_SITE_URL to your own site');
 /** User-authorized calendar bridge. Links and keys live only in ignored work files. */
 import {readFileSync} from 'node:fs';
 import {readCalendar} from '../lib/calendar-fetch.ts';
@@ -9,7 +7,7 @@ const config=JSON.parse(readFileSync(new URL('work/sync-config.json',root),'utf8
 const path=process.argv[2];if(!path)throw new Error('Supply a local calendar source file');
 const sources=JSON.parse(readFileSync(path,'utf8'));
 async function post(payload){
- const r=await fetch(new URL('/api/operations',SITE),{method:'POST',redirect:'error',signal:AbortSignal.timeout(90000),headers:{'Content-Type':'application/json','OAI-Sites-Authorization':'Bearer '+config.gatewayToken,'x-jr-sync-key':config.syncKey},body:JSON.stringify(payload)});
+ const r=await fetch('https://jr.example.invalid/api/operations',{method:'POST',redirect:'error',signal:AbortSignal.timeout(90000),headers:{'Content-Type':'application/json','OAI-Sites-Authorization':'Bearer '+config.gatewayToken,'x-jr-sync-key':config.syncKey},body:JSON.stringify(payload)});
  if(!r.ok)throw new Error('Site request failed: '+r.status);return r.json();
 }
 for(const source of sources){

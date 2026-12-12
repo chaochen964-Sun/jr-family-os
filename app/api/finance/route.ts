@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser } from "../../chatgpt-auth";
-import { FinanceError, financeHistory, getFinanceMonth, getFinanceTrends, saveFinanceMonth, shiftFinanceMonth, validMonth } from "../../../lib/monthly-finance";
+import { FinanceError, financeHistory, getFinanceCarrySource, getFinanceMonth, getFinanceTrends, saveFinanceMonth, shiftFinanceMonth, validMonth } from "../../../lib/monthly-finance";
 
 export const dynamic = "force-dynamic";
 const runtime = () => env as unknown as { DB: D1Database; OPS_OWNER_EMAIL?: string };
@@ -26,8 +26,8 @@ export async function GET(request: Request) {
       return json({ data });
     }
     const prior = shiftFinanceMonth(month, -1);
-    const [data, previous, history, trends] = await Promise.all([getFinanceMonth(runtime().DB, owner, month), validMonth(prior) ? getFinanceMonth(runtime().DB, owner, prior) : null, financeHistory(runtime().DB, owner, month), getFinanceTrends(runtime().DB, owner, month)]);
-    return json({ data, previous, history, trends });
+    const [data, previous, history, trends, carrySource] = await Promise.all([getFinanceMonth(runtime().DB, owner, month), validMonth(prior) ? getFinanceMonth(runtime().DB, owner, prior) : null, financeHistory(runtime().DB, owner, month), getFinanceTrends(runtime().DB, owner, month), getFinanceCarrySource(runtime().DB, owner, month)]);
+    return json({ data, previous, history, trends, carrySource });
   } catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {

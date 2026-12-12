@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <circle cx="64" cy="64" r="58" fill="#579dcc"/>
+  <circle cx="64" cy="64" r="53" fill="none" stroke="#e6f6ff" stroke-width="3" opacity=".78"/>
+  <text x="64" y="65" fill="#fff" stroke="#2d6e9a" stroke-width="2" paint-order="stroke" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="40" font-weight="800" letter-spacing="1">IPH</text>
+</svg>

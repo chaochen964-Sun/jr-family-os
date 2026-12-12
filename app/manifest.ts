@@ -2,14 +2,18 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "家庭 OS 模板",
-    short_name: "家庭 OS 模板",
-    description: "家庭、事业、财务、健康、人脉与创作的私人 AI 操作系统",
+    name: "杰克宝石",
+    short_name: "杰克宝石",
+    description: "家庭、事业、财务、健康、行动实验与创作的私人 AI 操作系统",
     start_url: "/",
     display: "standalone",
-    background_color: "#f8f4e8",
-    theme_color: "#063d34",
+    background_color: "#f5f0dd",
+    theme_color: "#182f68",
     lang: "zh-CN",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+    icons: [
+      { src: "/jr-ring-app-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/jr-ring-app-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/jr-ring-app-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   };
 }
