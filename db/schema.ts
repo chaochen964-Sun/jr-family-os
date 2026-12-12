@@ -360,3 +360,26 @@ export const recommendations = sqliteTable("recommendations", {
 export const auditLog = sqliteTable("audit_log", {
   id: text("id").primaryKey(), workspaceId: text("workspace_id").notNull().references(() => workspaces.id), actorUserId: text("actor_user_id").notNull(), action: text("action").notNull(), entityType: text("entity_type").notNull(), entityId: text("entity_id").notNull(), moduleId: text("module_id").references(() => modules.id), metadataJson: text("metadata_json").default("{}"), occurredAt: text("occurred_at").notNull(),
 }, t => [index("idx_audit_workspace_occurred").on(t.workspaceId, t.occurredAt), index("idx_audit_entity").on(t.entityType, t.entityId)]);
+
+// Stock / ETF trade log. Owner-scoped like the monthly ledger; amounts are
+// integer minor units in the trade currency and quantities are micro-units so
+// fractional shares stay exact. PDFs live in R2; only metadata is stored here.
+export const investmentAccounts = sqliteTable("investment_accounts", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(), name: text("name").notNull(),
+  broker: text("broker").notNull().default(""), currency: text("currency").notNull(),
+  createdAt: text("created_at").notNull(), archivedAt: text("archived_at"),
+}, t => [uniqueIndex("idx_investment_accounts_owner_name").on(t.ownerEmail, t.name)]);
+
+export const investmentTrades = sqliteTable("investment_trades", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(), accountId: text("account_id").notNull().references(() => investmentAccounts.id),
+  tradeDate: text("trade_date").notNull(), side: text("side").notNull(), assetType: text("asset_type").notNull(), symbol: text("symbol").notNull(),
+  quantityMicro: integer("quantity_micro").notNull(), amountCents: integer("amount_cents").notNull(), feeCents: integer("fee_cents").notNull(),
+  currency: text("currency").notNull(), note: text("note").notNull().default(""), version: integer("version").notNull().default(1),
+  payloadHash: text("payload_hash").notNull(), createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(), deletedAt: text("deleted_at"),
+}, t => [index("idx_investment_trades_owner_account_date").on(t.ownerEmail, t.accountId, t.tradeDate)]);
+
+export const investmentTradeFiles = sqliteTable("investment_trade_files", {
+  id: text("id").primaryKey(), ownerEmail: text("owner_email").notNull(), tradeId: text("trade_id").notNull().references(() => investmentTrades.id),
+  objectKey: text("object_key").notNull(), filename: text("filename").notNull(), bytes: integer("bytes").notNull(), sha256: text("sha256").notNull(),
+  createdAt: text("created_at").notNull(), deletedAt: text("deleted_at"),
+}, t => [uniqueIndex("idx_investment_trade_files_object_key").on(t.objectKey), index("idx_investment_trade_files_trade").on(t.tradeId, t.createdAt)]);

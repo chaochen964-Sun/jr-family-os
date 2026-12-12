@@ -4,6 +4,7 @@ import "./operations.css";
 import "./notes.css";
 import "./agenda.css";
 import "./monthly-finance.css";
+import "./investment-trades.css";
 import "./family-health.css";
 import "./rental-sync.css";
 

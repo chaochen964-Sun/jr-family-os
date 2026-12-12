@@ -71,6 +71,13 @@
       "when": 1788923004384,
       "tag": "0009_safe_barracuda",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797087099795,
+      "tag": "0010_investment_trades",
+      "breakpoints": true
     }
   ]
 }
